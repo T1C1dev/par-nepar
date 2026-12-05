@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="hr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0b1120" />
+  <meta name="description" content="Brza vizualna igra Par — Nepar protiv PC-a uz animirane ruke." />
+  <link rel="manifest" href="manifest.json" />
+  <title>Par — Nepar</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #131c31;
+      --surface-2: #1e293b;
+      --surface-3: #2a3952;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #818cf8;
+      --win: #22c55e;
+      --lose: #ef4444;
+      --skin: #f1c27d;
+      --skin-shade: #d59852;
+      --skin-outline: #6e3f16;
+      --border: rgba(255, 255, 255, 0.09);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 18% 0%, rgba(56, 189, 248, 0.15), transparent 45%),
+        radial-gradient(circle at 82% 8%, rgba(129, 140, 248, 0.15), transparent 45%),
+        var(--bg);
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 440px;
+      background: rgba(19, 28, 49, 0.94);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 30px;
+      padding: 24px 20px;
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.55);
+    }
+
+    .screen {
+      display: none;
+    }
+
+    .screen.active {
+      display: block;
+      animation: screenIn 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @keyframes screenIn {
+      from { opacity: 0; transform: translateY(10px) scale(0.99); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    /* Početni ekran */
+    .home-header {
+      text-align: center;
+      margin: 18px 0 30px;
+    }
+
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: var(--accent);
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      padding: 6px 12px;
+      border-radius: 999px;
+      margin-bottom: 14px;
+    }
+
+    h1 {
+      font-size: 42px;
+      font-weight: 950;
+      letter-spacing: -1.2px;
+      line-height: 1.05;
+      background: linear-gradient(135deg, #ffffff 30%, var(--accent) 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .subtitle {
+      margin-top: 10px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .mode-buttons {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .mode-btn {
+      width: 100%;
+      text-align: left;
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 20px;
+      cursor: pointer;
+      transition: transform 0.15s ease, border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .mode-btn:hover {
+      transform: translateY(-2px);
+      border-color: var(--accent);
+      background: var(--surface-3);
+      box-shadow: 0 12px 28px rgba(56, 189, 248, 0.12);
+    }
+
+    .mode-btn:active {
+      transform: scale(0.985);
+    }
+
+    .mode-title {
+      font-size: 19px;
+      font-weight: 800;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .mode-desc {
+      margin-top: 6px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .info-box {
+      margin-top: 14px;
+      padding: 14px 16px;
+      border-radius: 16px;
+      background: rgba(250, 204, 21, 0.1);
+      border: 1px solid rgba(250, 204, 21, 0.25);
+      color: #fde047;
+      font-size: 13px;
+      display: none;
+    }
+
+    .info-box.show {
+      display: block;
+      animation: screenIn 0.2s ease;
+    }
+
+    /* Ekran vs PC */
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .ghost-btn {
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .ghost-btn:hover {
+      color: var(--text);
+      border-color: rgba(255, 255, 255, 0.25);
+      background: rgba(255, 255, 255, 0.07);
+    }
+
+    .scoreboard {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 10px;
+      background: rgba(11, 17, 32, 0.65);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 12px 16px;
+      margin-bottom: 14px;
+      text-align: center;
+    }
+
+    .score-label {
+      font-size: 11px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      font-weight: 700;
+    }
+
+    .score-num {
+      font-size: 26px;
+      font-weight: 900;
+      margin-top: 2px;
+      transition: transform 0.2s ease, color 0.2s ease;
+    }
+
+    .score-pop {
+      transform: scale(1.28);
+      color: var(--accent);
+    }
+
+    .score-sep {
+      font-weight: 800;
+      color: var(--muted);
+    }
+
+    /* Arena s rukama */
+    .arena {
+      background: linear-gradient(180deg, rgba(15, 23, 42, 0.8), rgba(15, 23, 42, 0.45));
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 14px 12px 16px;
+      margin-bottom: 16px;
+      transition: border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .arena.win-glow {
+      border-color: rgba(34, 197, 94, 0.6);
+      box-shadow: 0 0 32px rgba(34, 197, 94, 0.16);
+    }
+
+    .arena.lose-glow {
+      border-color: rgba(239, 68, 68, 0.6);
+      box-shadow: 0 0 32px rgba(239, 68, 68, 0.16);
+    }
+
+    .hands-stage {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      align-items: end;
+      min-height: 164px;
+    }
+
+    .hand-slot {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      padding: 6px;
+      border-radius: 18px;
+      transition: background 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .hand-slot.winner-hand {
+      background: rgba(34, 197, 94, 0.08);
+      box-shadow: inset 0 0 0 1px rgba(34, 197, 94, 0.35);
+    }
+
+    .hand-tag {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      margin-bottom: 4px;
+    }
+
+    .hand-svg {
+      width: 118px;
+      height: 124px;
+      overflow: visible;
+      transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .hand-svg.mirror {
+      transform: scaleX(-1);
+    }
+
+    .hand-svg.windup {
+      animation: handWindup 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+    }
+
+    .hand-svg.mirror.windup {
+      animation: handWindupMirror 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+    }
+
+    @keyframes handWindup {
+      0% { transform: translateY(0) rotate(0deg); }
+      30% { transform: translateY(6px) rotate(-14deg); }
+      65% { transform: translateY(-12px) rotate(12deg); }
+      100% { transform: translateY(0) rotate(0deg); }
+    }
+
+    @keyframes handWindupMirror {
+      0% { transform: scaleX(-1) translateY(0) rotate(0deg); }
+      30% { transform: scaleX(-1) translateY(6px) rotate(-14deg); }
+      65% { transform: scaleX(-1) translateY(-12px) rotate(12deg); }
+      100% { transform: scaleX(-1) translateY(0) rotate(0deg); }
+    }
+
+    /* Animacija pojedinih prstiju */
+    .finger {
+      transition: transform 0.34s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.2s ease;
+    }
+
+    .finger-index.down {
+      transform: translate(11px, 34px) rotate(38deg);
+    }
+    .finger-middle.down {
+      transform: translate(4px, 36px) rotate(24deg);
+    }
+    .finger-ring.down {
+      transform: translate(-3px, 36px) rotate(10deg);
+    }
+    .finger-pinky.down {
+      transform: translate(-9px, 35px) rotate(-8deg);
+    }
+    .finger-thumb.down {
+      transform: translate(16px, 16px) rotate(40deg);
+    }
+
+    .hand-count-pill {
+      margin-top: 4px;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 2px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+    }
+
+    .status-box {
+      text-align: center;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+
+    .sum-line {
+      font-size: 13px;
+      color: var(--muted);
+      min-height: 18px;
+    }
+
+    .result-banner {
+      margin-top: 4px;
+      font-size: 19px;
+      font-weight: 900;
+      letter-spacing: 0.4px;
+      min-height: 26px;
+      animation: popText 0.22s ease;
+    }
+
+    @keyframes popText {
+      from { transform: scale(0.92); opacity: 0.5; }
+      to { transform: scale(1); opacity: 1; }
+    }
+
+    .win { color: var(--win); }
+    .lose { color: var(--lose); }
+    .neutral { color: var(--text); }
+
+    /* Kontrole */
+    .section-label {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    .parity-toggle {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .parity-btn {
+      padding: 12px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+
+    .parity-btn:hover {
+      border-color: rgba(56, 189, 248, 0.5);
+    }
+
+    .parity-btn.selected {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #061326;
+      border-color: transparent;
+      box-shadow: 0 8px 20px rgba(56, 189, 248, 0.25);
+    }
+
+    .fingers-grid {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 8px;
+    }
+
+    .finger-btn {
+      padding: 14px 0;
+      border-radius: 15px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 18px;
+      font-weight: 900;
+      cursor: pointer;
+      transition: transform 0.1s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .finger-btn:hover:not(:disabled) {
+      border-color: var(--accent);
+      background: var(--surface-3);
+      transform: translateY(-2px);
+    }
+
+    .finger-btn:active:not(:disabled) {
+      transform: scale(0.93);
+    }
+
+    .finger-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .finger-btn.active-pick {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.35);
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- POČETNI EKRAN -->
+    <section id="home-screen" class="screen active">
+      <div class="home-header">
+        <div class="badge">PWA &amp; Animirane ruke</div>
+        <h1>PAR — NEPAR</h1>
+        <p class="subtitle">Odaberi način igre za početak</p>
+      </div>
+
+      <div class="mode-buttons">
+        <button class="mode-btn" id="btn-vs-pc">
+          <div class="mode-title">
+            <span>Igraj vs PC</span>
+            <span>→</span>
+          </div>
+          <div class="mode-desc">Animirane ruke (0–5 prstiju) protiv računala</div>
+        </button>
+
+        <button class="mode-btn" id="btn-vs-human">
+          <div class="mode-title">
+            <span>1v1 Prava osoba</span>
+            <span>→</span>
+          </div>
+          <div class="mode-desc">Dvoboj s prijateljem na istom uređaju</div>
+        </button>
+      </div>
+
+      <div class="info-box" id="human-notice">
+        Način <strong>1v1 Prava osoba</strong> dodajemo čim potvrdiš da ti je vs PC verzija odlična.
+      </div>
+    </section>
+
+    <!-- EKRAN: IGRA VS PC -->
+    <section id="pc-screen" class="screen">
+      <div class="top-bar">
+        <button class="ghost-btn" id="btn-back-home">← Početna</button>
+        <button class="ghost-btn" id="btn-reset-score">Resetiraj rezultat</button>
+      </div>
+
+      <div class="scoreboard">
+        <div>
+          <div class="score-label">Ti</div>
+          <div class="score-num" id="player-score">0</div>
+        </div>
+        <div class="score-sep">:</div>
+        <div>
+          <div class="score-label">PC</div>
+          <div class="score-num" id="pc-score">0</div>
+        </div>
+      </div>
+
+      <div class="arena" id="arena">
+        <div class="hands-stage">
+          <div class="hand-slot" id="player-slot">
+            <div class="hand-tag">Tvoja ruka</div>
+            <div id="player-hand-container"></div>
+            <div class="hand-count-pill" id="player-count-label">0 prstiju</div>
+          </div>
+
+          <div class="hand-slot" id="pc-slot">
+            <div class="hand-tag">PC ruka</div>
+            <div id="pc-hand-container"></div>
+            <div class="hand-count-pill" id="pc-count-label">0 prstiju</div>
+          </div>
+        </div>
+
+        <div class="status-box">
+          <div class="sum-line" id="sum-info">Odaberi Par ili Nepar i klikni broj prstiju</div>
+          <div class="result-banner neutral" id="round-result">Spremni!</div>
+        </div>
+      </div>
+
+      <div class="section-label">1. Što biraš?</div>
+      <div class="parity-toggle">
+        <button class="parity-btn selected" id="choose-even" data-parity="even">PAR</button>
+        <button class="parity-btn" id="choose-odd" data-parity="odd">NEPAR</button>
+      </div>
+
+      <div class="section-label">2. Pokaži broj prstiju (0–5)</div>
+      <div class="fingers-grid" id="fingers-grid">
+        <button class="finger-btn" data-fingers="0">0</button>
+        <button class="finger-btn" data-fingers="1">1</button>
+        <button class="finger-btn" data-fingers="2">2</button>
+        <button class="finger-btn" data-fingers="3">3</button>
+        <button class="finger-btn" data-fingers="4">4</button>
+        <button class="finger-btn" data-fingers="5">5</button>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    function createHandSVG(idPrefix, mirrored = false) {
+      return `
+        <svg class="hand-svg ${mirrored ? "mirror" : ""}" viewBox="0 0 140 140" aria-hidden="true">
+          <g class="finger finger-pinky down" id="${idPrefix}-f5" style="transform-origin: 106px 72px;">
+            <rect x="99" y="42" width="14" height="34" rx="7" fill="var(--skin)" stroke="var(--skin-outline)" stroke-width="2.5"/>
+          </g>
+          <g class="finger finger-ring down" id="${idPrefix}-f4" style="transform-origin: 86px 66px;">
+            <rect x="79" y="26" width="15" height="44" rx="7.5" fill="var(--skin)" stroke="var(--skin-outline)" stroke-width="2.5"/>
+          </g>
+          <g class="finger finger-middle down" id="${idPrefix}-f3" style="transform-origin: 65px 64px;">
+            <rect x="57.5" y="18" width="15.5" height="50" rx="7.75" fill="var(--skin)" stroke="var(--skin-outline)" stroke-width="2.5"/>
+          </g>
+          <g class="finger finger-index down" id="${idPrefix}-f2" style="transform-origin: 44px 66px;">
+            <rect x="37" y="25" width="15" height="45" rx="7.5" fill="var(--skin)" stroke="var(--skin-outline)" stroke-width="2.5"/>
+          </g>
+
+          <path
+            d="M32 68 C32 58, 114 58, 114 70 L110 106 C109 118, 99 125, 86 125 L56 125 C42 125, 33 116, 33 102 Z"
+            fill="var(--skin)"
+            stroke="var(--skin-outline)"
+            stroke-width="2.5"
+          />
+          <path
+            d="M42 114 C60 119, 88 119, 103 111 L101 118 C92 123, 52 123, 42 114 Z"
+            fill="var(--skin-shade)"
+            opacity="0.45"
+          />
+
+          <g class="finger finger-thumb down" id="${idPrefix}-f1" style="transform-origin: 33px 90px;">
+            <path
+              d="M35 80 L14 68 C9 65, 4 71, 8 77 L26 98 C30 102, 37 99, 38 92 Z"
+              fill="var(--skin)"
+              stroke="var(--skin-outline)"
+              stroke-width="2.5"
+              stroke-linejoin="round"
+            />
+          </g>
+        </svg>
+      `;
+    }
+
+    document.getElementById("player-hand-container").innerHTML = createHandSVG("p", false);
+    document.getElementById("pc-hand-container").innerHTML = createHandSVG("c", true);
+
+    function setHandFingers(idPrefix, count) {
+      for (let i = 1; i <= 5; i++) {
+        const fingerEl = document.getElementById(`${idPrefix}-f${i}`);
+        if (i <= count) {
+          fingerEl.classList.remove("down");
+        } else {
+          fingerEl.classList.add("down");
+        }
+      }
+    }
+
+    const homeScreen = document.getElementById("home-screen");
+    const pcScreen = document.getElementById("pc-screen");
+
+    const btnVsPc = document.getElementById("btn-vs-pc");
+    const btnVsHuman = document.getElementById("btn-vs-human");
+    const humanNotice = document.getElementById("human-notice");
+    const btnBackHome = document.getElementById("btn-back-home");
+    const btnResetScore = document.getElementById("btn-reset-score");
+
+    const chooseEven = document.getElementById("choose-even");
+    const chooseOdd = document.getElementById("choose-odd");
+    const fingerButtons = document.querySelectorAll(".finger-btn");
+
+    const playerScoreEl = document.getElementById("player-score");
+    const pcScoreEl = document.getElementById("pc-score");
+    const playerCountLabel = document.getElementById("player-count-label");
+    const pcCountLabel = document.getElementById("pc-count-label");
+    const sumInfoEl = document.getElementById("sum-info");
+    const roundResultEl = document.getElementById("round-result");
+    const arenaEl = document.getElementById("arena");
+    const playerSlotEl = document.getElementById("player-slot");
+    const pcSlotEl = document.getElementById("pc-slot");
+
+    const playerSvg = document.querySelector("#player-hand-container svg");
+    const pcSvg = document.querySelector("#pc-hand-container svg");
+
+    let selectedParity = "even";
+    let playerScore = 0;
+    let pcScore = 0;
+    let isAnimating = false;
+
+    function formatFingersHr(n) {
+      if (n === 1) return "1 prst";
+      if (n >= 2 && n <= 4) return `${n} prsta`;
+      return `${n} prstiju`;
+    }
+
+    function setButtonsDisabled(disabled) {
+      fingerButtons.forEach((b) => {
+        b.disabled = disabled;
+      });
+    }
+
+    function showScreen(screenToShow) {
+      homeScreen.classList.remove("active");
+      pcScreen.classList.remove("active");
+      screenToShow.classList.add("active");
+    }
+
+    function setParity(parity) {
+      selectedParity = parity;
+      chooseEven.classList.toggle("selected", parity === "even");
+      chooseOdd.classList.toggle("selected", parity === "odd");
+    }
+
+    function popScore(el) {
+      el.classList.add("score-pop");
+      setTimeout(() => el.classList.remove("score-pop"), 240);
+    }
+
+    function playRound(playerFingers, clickedBtn) {
+      if (isAnimating) return;
+      isAnimating = true;
+      setButtonsDisabled(true);
+
+      fingerButtons.forEach((b) => b.classList.remove("active-pick"));
+      clickedBtn.classList.add("active-pick");
+
+      arenaEl.classList.remove("win-glow", "lose-glow");
+      playerSlotEl.classList.remove("winner-hand");
+      pcSlotEl.classList.remove("winner-hand");
+      roundResultEl.className = "result-banner neutral";
+      roundResultEl.textContent = "Ruke u zamahu...";
+      sumInfoEl.textContent = "Pripremamo prste...";
+
+      // Prvo stisni prste u šaku i napravi zamah
+      setHandFingers("p", 0);
+      setHandFingers("c", 0);
+
+      playerSvg.classList.remove("windup");
+      pcSvg.classList.remove("windup");
+      void playerSvg.offsetWidth;
+      playerSvg.classList.add("windup");
+      pcSvg.classList.add("windup");
+
+      const pcFingers = Math.floor(Math.random() * 6);
+
+      setTimeout(() => {
+        setHandFingers("p", playerFingers);
+        setHandFingers("c", pcFingers);
+
+        playerCountLabel.textContent = formatFingersHr(playerFingers);
+        pcCountLabel.textContent = formatFingersHr(pcFingers);
+
+        const sum = playerFingers + pcFingers;
+        const isSumEven = sum % 2 === 0;
+        const parityLabelHr = isSumEven ? "PAR" : "NEPAR";
+
+        const playerWon =
+          (selectedParity === "even" && isSumEven) ||
+          (selectedParity === "odd" && !isSumEven);
+
+        sumInfoEl.textContent = `${playerFingers} + ${pcFingers} = ${sum} (${parityLabelHr})`;
+
+        if (playerWon) {
+          playerScore++;
+          playerScoreEl.textContent = playerScore;
+          popScore(playerScoreEl);
+          playerSlotEl.classList.add("winner-hand");
+          roundResultEl.textContent = "POBIJEDIO SI!";
+          roundResultEl.className = "result-banner win";
+          arenaEl.classList.add("win-glow");
+        } else {
+          pcScore++;
+          pcScoreEl.textContent = pcScore;
+          popScore(pcScoreEl);
+          pcSlotEl.classList.add("winner-hand");
+          roundResultEl.textContent = "PC JE POBIJEDIO!";
+          roundResultEl.className = "result-banner lose";
+          arenaEl.classList.add("lose-glow");
+        }
+
+        isAnimating = false;
+        setButtonsDisabled(false);
+      }, 320);
+    }
+
+    function resetGame() {
+      playerScore = 0;
+      pcScore = 0;
+      playerScoreEl.textContent = "0";
+      pcScoreEl.textContent = "0";
+      setHandFingers("p", 0);
+      setHandFingers("c", 0);
+      playerCountLabel.textContent = "0 prstiju";
+      pcCountLabel.textContent = "0 prstiju";
+      sumInfoEl.textContent = "Odaberi Par ili Nepar i klikni broj prstiju";
+      roundResultEl.textContent = "Spremni!";
+      roundResultEl.className = "result-banner neutral";
+      arenaEl.classList.remove("win-glow", "lose-glow");
+      playerSlotEl.classList.remove("winner-hand");
+      pcSlotEl.classList.remove("winner-hand");
+      fingerButtons.forEach((b) => b.classList.remove("active-pick"));
+    }
+
+    btnVsPc.addEventListener("click", () => {
+      humanNotice.classList.remove("show");
+      showScreen(pcScreen);
+    });
+
+    btnVsHuman.addEventListener("click", () => {
+      humanNotice.classList.add("show");
+    });
+
+    btnBackHome.addEventListener("click", () => {
+      showScreen(homeScreen);
+    });
+
+    btnResetScore.addEventListener("click", resetGame);
+
+    chooseEven.addEventListener("click", () => setParity("even"));
+    chooseOdd.addEventListener("click", () => setParity("odd"));
+
+    fingerButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const fingers = Number(btn.dataset.fingers);
+        playRound(fingers, btn);
+      });
+    });
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
